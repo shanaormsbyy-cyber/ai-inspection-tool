@@ -341,6 +341,63 @@
     .setup-card h2 { font-size: 20px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
     .setup-card p { color: var(--text-muted); font-size: 13px; margin-bottom: 24px; }
 
+    /* ── Upload UI ───────────────────────────────────────────────── */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s;
+      margin-top: 16px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(58,181,217,.05);
+    }
+    .drop-zone-icon { font-size: 32px; margin-bottom: 8px; }
+    .drop-zone-text { font-size: 14px; color: var(--text-primary); margin-bottom: 4px; }
+    .drop-zone-hint { font-size: 12px; color: var(--text-muted); }
+
+    .photo-slot {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 12px; margin-bottom: 10px;
+      background: var(--bg-hover);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    .photo-slot-preview {
+      width: 80px; height: 60px; flex-shrink: 0;
+      border-radius: var(--radius-sm);
+      object-fit: cover;
+      background: var(--bg-secondary);
+    }
+    .photo-slot-preview-placeholder {
+      width: 80px; height: 60px; flex-shrink: 0;
+      border-radius: var(--radius-sm);
+      background: var(--bg-secondary);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+    }
+    .photo-slot-body { flex: 1; }
+    .photo-slot-name { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+    .photo-slot-remove { background: none; border: none; color: var(--text-muted); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 4px; }
+    .photo-slot-remove:hover { color: var(--red); background: rgba(248,81,73,.1); }
+    .upload-result-card {
+      padding: 20px; border-radius: var(--radius);
+      background: var(--bg-card); border: 1px solid var(--border);
+    }
+    .upload-result-card.success { border-color: var(--green); }
+    .upload-result-card.error { border-color: var(--red); }
+    .btn-lg { padding: 12px 28px; font-size: 15px; }
+    .mb-4 { margin-bottom: 16px; }
+    .card-body { padding: 16px 20px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .form-row:last-child { margin-bottom: 0; }
+    .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+    .page-title { font-size: 20px; font-weight: 700; }
+    .page-subtitle { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
     /* ── Responsive ─────────────────────────────────────────────── */
     @media (max-width: 768px) {
       .sidebar { width: 60px; }
@@ -386,6 +443,9 @@
     <nav class="nav">
       <div class="nav-item active" data-tab="dashboard" onclick="App.switchTab('dashboard', this)">
         <span class="icon">📊</span><span>Dashboard</span>
+      </div>
+      <div class="nav-item" data-tab="upload" onclick="App.switchTab('upload', this)">
+        <span class="icon">📤</span><span>Upload Photos</span>
       </div>
       <div class="nav-item" data-tab="inspections" onclick="App.switchTab('inspections', this)">
         <span class="icon">🏠</span><span>Inspections</span>
@@ -437,6 +497,78 @@
           <div class="table-wrap">
             <div id="recentInspections"><div class="loading"><div class="spinner"></div></div></div>
           </div>
+        </div>
+      </div>
+
+      <!-- UPLOAD TAB -->
+      <div class="tab-content" id="tab-upload">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Upload Inspection Photos</div>
+            <div class="page-subtitle">Submit photos for AI analysis without needing Breezeway</div>
+          </div>
+        </div>
+
+        <div style="max-width:720px">
+          <div class="card mb-4">
+            <div class="card-header"><div class="card-title">Inspection Details</div></div>
+            <div class="card-body">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Property</label>
+                  <select class="form-select" id="uploadProperty" onchange="App.onUploadPropertyChange()">
+                    <option value="">Select property…</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Unit</label>
+                  <select class="form-select" id="uploadUnit">
+                    <option value="">Select unit…</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Cleaner / Inspector Name</label>
+                  <input class="form-input" id="uploadCleaner" type="text" placeholder="e.g. Maria Florez" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Notes (optional)</label>
+                  <input class="form-input" id="uploadNotes" type="text" placeholder="Any additional context…" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mb-4">
+            <div class="card-header">
+              <div class="card-title">Photos</div>
+              <button class="btn btn-secondary btn-sm" onclick="App.addPhotoSlot()">+ Add Photo</button>
+            </div>
+            <div class="card-body">
+              <div id="uploadPhotoSlots">
+                <!-- Photo slots added dynamically -->
+              </div>
+
+              <!-- Drop zone -->
+              <div id="uploadDropZone" class="drop-zone" onclick="document.getElementById('uploadFileInput').click()" ondragover="App.onDragOver(event)" ondragleave="App.onDragLeave(event)" ondrop="App.onDrop(event)">
+                <div class="drop-zone-icon">📷</div>
+                <div class="drop-zone-text">Drag &amp; drop photos here, or <strong>click to browse</strong></div>
+                <div class="drop-zone-hint">JPEG, PNG, WebP, HEIC — up to 20MB each, max 20 photos</div>
+              </div>
+              <input type="file" id="uploadFileInput" multiple accept="image/*,.heic" style="display:none" onchange="App.onFileSelect(event)" />
+            </div>
+          </div>
+
+          <div id="uploadSubmitArea" style="display:none">
+            <button class="btn btn-primary btn-lg" onclick="App.submitUpload()" id="uploadSubmitBtn">
+              🚀 Analyse Photos
+            </button>
+            <span id="uploadPhotoCount" style="margin-left:12px;color:var(--text-muted);font-size:13px"></span>
+          </div>
+
+          <!-- Result after submit -->
+          <div id="uploadResult" style="display:none"></div>
         </div>
       </div>
 

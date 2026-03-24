@@ -124,6 +124,7 @@ const App = {
     // Update topbar title
     const titles = {
       dashboard: 'Dashboard',
+      upload: 'Upload Inspection Photos',
       inspections: 'Inspections',
       standards: 'Properties & Standards',
       cleaners: 'Cleaner Performance',
@@ -134,6 +135,7 @@ const App = {
     // Load data for the tab
     switch (tabId) {
       case 'dashboard': this.loadDashboard(); break;
+      case 'upload': this.loadUpload(); break;
       case 'inspections': this.loadInspections(); break;
       case 'standards': this.loadStandards(); break;
       case 'cleaners': this.loadCleanerStats(); break;
@@ -1062,6 +1064,221 @@ const App = {
       this.loadStandards();
     } catch (err) {
       toast(`Failed to delete standard: ${err.message}`, 'error');
+    }
+  },
+
+  // ── Upload ─────────────────────────────────────────────────────
+  async loadUpload() {
+    const propSel = document.getElementById('uploadProperty');
+    const unitSel = document.getElementById('uploadUnit');
+
+    propSel.innerHTML = `<option value="">Loading properties...</option>`;
+    unitSel.innerHTML = `<option value="">Select property first</option>`;
+
+    try {
+      const props = await fetch(`${State.serverUrl}/upload/properties`, {
+        headers: { 'X-Api-Key': State.apiKey },
+      }).then((r) => r.json());
+
+      propSel.innerHTML = `<option value="">Select property...</option>` +
+        props.map((p) => `<option value="${p.id}" data-units='${JSON.stringify(p.units || [])}'>${esc(p.name)}</option>`).join('');
+    } catch (err) {
+      propSel.innerHTML = `<option value="">Failed to load properties</option>`;
+    }
+
+    // Reset form
+    document.getElementById('uploadPhotoSlots').innerHTML = '';
+    document.getElementById('uploadSubmitArea').style.display = 'none';
+    document.getElementById('uploadResult').style.display = 'none';
+    document.getElementById('uploadCleaner').value = '';
+    document.getElementById('uploadNotes').value = '';
+    document.getElementById('uploadFileInput').value = '';
+
+    // Load task name suggestions
+    if (!document.getElementById('taskNameSuggestions')) {
+      fetch(`${State.serverUrl}/upload/task-names`, { headers: { 'X-Api-Key': State.apiKey } })
+        .then((r) => r.json())
+        .then((names) => {
+          const dl = document.createElement('datalist');
+          dl.id = 'taskNameSuggestions';
+          dl.innerHTML = names.map((n) => `<option value="${esc(n)}">`).join('');
+          document.body.appendChild(dl);
+        })
+        .catch(() => {});
+    }
+  },
+
+  onUploadPropertyChange() {
+    const propSel = document.getElementById('uploadProperty');
+    const unitSel = document.getElementById('uploadUnit');
+    const selected = propSel.options[propSel.selectedIndex];
+
+    if (!selected || !selected.value) {
+      unitSel.innerHTML = `<option value="">Select property first</option>`;
+      return;
+    }
+
+    let units = [];
+    try { units = JSON.parse(selected.dataset.units || '[]'); } catch (_) {}
+
+    unitSel.innerHTML = `<option value="">Default (auto-create unit)</option>` +
+      units.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+  },
+
+  // Called from the "+ Add Photo" button — opens file picker
+  addPhotoSlot() {
+    document.getElementById('uploadFileInput').click();
+  },
+
+  _addFileSlot(file) {
+    const slotsEl = document.getElementById('uploadPhotoSlots');
+    const idx = Date.now() + Math.random(); // unique key
+
+    const slot = document.createElement('div');
+    slot.className = 'photo-slot';
+    slot.dataset.key = idx;
+    slot._file = file;
+
+    const autoName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ');
+    const taskName = autoName.charAt(0).toUpperCase() + autoName.slice(1);
+
+    slot.innerHTML = `
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <div class="photo-slot-thumb" id="thumb-${idx}">
+          <div style="width:72px;height:72px;background:var(--bg-hover);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:24px">📷</div>
+        </div>
+        <div style="flex:1">
+          <input type="text" class="form-input" value="${esc(taskName)}" placeholder="Task name (e.g. Master Bedroom)"
+            list="taskNameSuggestions" style="font-size:13px;margin-bottom:6px">
+          <div style="font-size:11px;color:var(--text-muted)">${esc(file.name)} (${(file.size / 1024).toFixed(0)} KB)</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="this.closest('.photo-slot').remove(); App._updateUploadCount()">✕</button>
+      </div>
+    `;
+
+    // Generate thumbnail
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const thumb = slot.querySelector('.photo-slot-thumb');
+      if (thumb) thumb.innerHTML = `<img src="${e.target.result}" style="width:72px;height:72px;border-radius:6px;object-fit:cover">`;
+    };
+    reader.readAsDataURL(file);
+
+    slotsEl.appendChild(slot);
+    this._updateUploadCount();
+  },
+
+  _updateUploadCount() {
+    const slots = document.querySelectorAll('#uploadPhotoSlots .photo-slot');
+    const submitArea = document.getElementById('uploadSubmitArea');
+    const countEl = document.getElementById('uploadPhotoCount');
+
+    submitArea.style.display = slots.length > 0 ? 'flex' : 'none';
+    if (countEl) countEl.textContent = `${slots.length} photo${slots.length !== 1 ? 's' : ''} selected`;
+  },
+
+  onFileSelect(event) {
+    const files = Array.from(event.target.files || []);
+    files.forEach((f) => this._addFileSlot(f));
+    event.target.value = ''; // reset so same file can be added again
+  },
+
+  onDragOver(event) {
+    event.preventDefault();
+    document.getElementById('uploadDropZone')?.classList.add('drag-over');
+  },
+
+  onDragLeave(event) {
+    document.getElementById('uploadDropZone')?.classList.remove('drag-over');
+  },
+
+  onDrop(event) {
+    event.preventDefault();
+    document.getElementById('uploadDropZone')?.classList.remove('drag-over');
+    const files = Array.from(event.dataTransfer.files || []).filter((f) => f.type.startsWith('image/'));
+    if (files.length === 0) { toast('Please drop image files only', 'warning'); return; }
+    files.forEach((f) => this._addFileSlot(f));
+  },
+
+  async submitUpload() {
+    const propertyId = document.getElementById('uploadProperty').value;
+    const unitId = document.getElementById('uploadUnit').value;
+    const cleanerName = document.getElementById('uploadCleaner').value.trim();
+    const notes = document.getElementById('uploadNotes').value.trim();
+
+    if (!propertyId) { toast('Please select a property', 'error'); return; }
+
+    const slots = Array.from(document.querySelectorAll('#uploadPhotoSlots .photo-slot'));
+    if (slots.length === 0) { toast('Please add at least one photo', 'error'); return; }
+
+    const files = [];
+    const taskNames = [];
+
+    for (const slot of slots) {
+      if (!slot._file) continue;
+      files.push(slot._file);
+      const taskInput = slot.querySelector('input[type="text"]');
+      taskNames.push((taskInput && taskInput.value.trim()) || 'General Inspection');
+    }
+
+    if (files.length === 0) { toast('No valid photos found — please re-add photos', 'error'); return; }
+
+    const btn = document.getElementById('uploadSubmitBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Uploading…';
+
+    try {
+      const formData = new FormData();
+      formData.append('property_id', propertyId);
+      if (unitId) formData.append('unit_id', unitId);
+      if (cleanerName) formData.append('cleaner_name', cleanerName);
+      if (notes) formData.append('notes', notes);
+      formData.append('task_names', JSON.stringify(taskNames));
+      files.forEach((f) => formData.append('photos', f));
+
+      const res = await fetch(`${State.serverUrl}/upload`, {
+        method: 'POST',
+        headers: { 'X-Api-Key': State.apiKey },
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+      // Show success result
+      document.getElementById('uploadPhotoSlots').innerHTML = '';
+      document.getElementById('uploadSubmitArea').style.display = 'none';
+
+      const resultEl = document.getElementById('uploadResult');
+      resultEl.style.display = 'block';
+      resultEl.innerHTML = `
+        <div class="upload-result-card">
+          <div style="font-size:18px;font-weight:700;color:var(--green);margin-bottom:8px">✅ Upload successful!</div>
+          <div style="color:var(--text-muted);font-size:13px;margin-bottom:12px">${esc(data.message)}</div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+            <div class="stat-card" style="flex:1;min-width:120px">
+              <div class="stat-value">${data.photo_count}</div>
+              <div class="stat-label">Photos Queued</div>
+            </div>
+            <div class="stat-card" style="flex:1;min-width:120px">
+              <div class="stat-value" style="font-size:13px;font-family:monospace">${(data.inspection_id || '').substring(0, 8)}…</div>
+              <div class="stat-label">Inspection ID</div>
+            </div>
+          </div>
+          <p style="font-size:12px;color:var(--text-dim)">AI analysis is running in the background. Check the Inspections tab in a few moments for results.</p>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="btn btn-primary btn-sm" onclick="App.switchTab('inspections')">View Inspections →</button>
+            <button class="btn btn-secondary btn-sm" onclick="App.loadUpload()">Upload More</button>
+          </div>
+        </div>
+      `;
+
+      toast(`${data.photo_count} photo(s) queued for AI analysis`, 'success');
+    } catch (err) {
+      toast(`Upload failed: ${err.message}`, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '🚀 Analyse Photos';
     }
   },
 };

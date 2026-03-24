@@ -35,17 +35,25 @@ async function processPhotoJob(job) {
 
   await job.progress(5);
 
-  // ─── Step 1: Download photo ──────────────────────────────────────────────────
+  // ─── Step 1: Get photo data (buffer passed directly for manual uploads) ────
   let photoData;
   try {
-    photoData = await storageService.downloadPhoto(photoUrl);
-    logger.debug('Photo downloaded', {
-      photoId,
-      size: `${(photoData.buffer.length / 1024).toFixed(1)}KB`,
-    });
+    if (job.data.photoBuffer) {
+      // Manual upload — buffer already provided as base64, no download needed
+      const buffer = Buffer.from(job.data.photoBuffer, 'base64');
+      photoData = {
+        buffer,
+        base64: job.data.photoBuffer,
+        mimeType: job.data.photoMimeType || 'image/jpeg',
+      };
+      logger.debug('Using pre-supplied photo buffer', { photoId, size: `${(buffer.length / 1024).toFixed(1)}KB` });
+    } else {
+      photoData = await storageService.downloadPhoto(photoUrl);
+      logger.debug('Photo downloaded', { photoId, size: `${(photoData.buffer.length / 1024).toFixed(1)}KB` });
+    }
   } catch (err) {
-    logger.error('Failed to download photo', { photoId, photoUrl, error: err.message });
-    await updatePhotoError(photoId, `Download failed: ${err.message}`);
+    logger.error('Failed to get photo', { photoId, photoUrl, error: err.message });
+    await updatePhotoError(photoId, `Photo fetch failed: ${err.message}`);
     throw err;
   }
 

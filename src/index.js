@@ -22,6 +22,7 @@ const webhooksRouter = require('./routes/webhooks');
 const standardsRouter = require('./routes/standards');
 const inspectionsRouter = require('./routes/inspections');
 const propertiesRouter = require('./routes/properties');
+const uploadRouter = require('./routes/upload');
 
 const app = express();
 
@@ -138,6 +139,7 @@ app.use('/webhooks', webhooksRouter);
 app.use('/standards', standardsRouter);
 app.use('/inspections', inspectionsRouter);
 app.use('/properties', propertiesRouter);
+app.use('/upload', uploadRouter);
 
 // Slack interactivity endpoint
 app.post('/slack/interactivity', express.urlencoded({ extended: true }), async (req, res) => {
