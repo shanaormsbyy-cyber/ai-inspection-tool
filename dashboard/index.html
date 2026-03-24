@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Inspection Tool — Dashboard</title>
+  <style>
+    /* ── Reset & Base ───────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-primary:   #0d1117;
+      --bg-secondary: #161b22;
+      --bg-card:      #1c2128;
+      --bg-hover:     #21262d;
+      --border:       #30363d;
+      --accent:       #3AB5D9;
+      --accent-dim:   #1f6a8a;
+      --text-primary: #e6edf3;
+      --text-muted:   #8b949e;
+      --text-dim:     #6e7681;
+      --green:        #3fb950;
+      --red:          #f85149;
+      --yellow:       #d29922;
+      --blue:         #58a6ff;
+      --font:         -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --radius:       8px;
+      --radius-sm:    4px;
+      --shadow:       0 4px 24px rgba(0,0,0,.4);
+    }
+    html, body { height: 100%; font-family: var(--font); background: var(--bg-primary); color: var(--text-primary); font-size: 14px; line-height: 1.5; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button { cursor: pointer; font-family: var(--font); }
+    input, select, textarea { font-family: var(--font); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── Layout ─────────────────────────────────────────────────── */
+    .app { display: flex; height: 100vh; overflow: hidden; }
+
+    /* ── Sidebar ────────────────────────────────────────────────── */
+    .sidebar {
+      width: 220px; flex-shrink: 0;
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow-y: auto;
+    }
+    .sidebar-logo {
+      padding: 20px 16px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo h1 {
+      font-size: 15px; font-weight: 700;
+      color: var(--accent);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .sidebar-logo .logo-icon {
+      width: 28px; height: 28px;
+      background: var(--accent);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; color: #fff;
+    }
+    .sidebar-logo p { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .nav { padding: 12px 0; flex: 1; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 16px; cursor: pointer;
+      color: var(--text-muted); font-size: 13px; font-weight: 500;
+      border-left: 3px solid transparent;
+      transition: all .15s;
+      user-select: none;
+    }
+    .nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .nav-item.active {
+      background: rgba(58,181,217,.1);
+      color: var(--accent);
+      border-left-color: var(--accent);
+    }
+    .nav-item .icon { font-size: 16px; width: 18px; text-align: center; }
+    .sidebar-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      font-size: 11px; color: var(--text-dim);
+    }
+    .api-key-badge {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px;
+      background: var(--bg-card); border-radius: var(--radius-sm);
+      margin-top: 6px; font-size: 11px; color: var(--text-muted);
+    }
+    .api-key-badge .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+    }
+
+    /* ── Main Content ───────────────────────────────────────────── */
+    .main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-secondary);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .topbar-title { font-size: 16px; font-weight: 600; }
+    .topbar-actions { display: flex; gap: 8px; align-items: center; }
+    .content { padding: 24px; flex: 1; }
+
+    /* ── Cards ──────────────────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .card-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* ── Stat Cards ─────────────────────────────────────────────── */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .stat-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+    .stat-value { font-size: 28px; font-weight: 700; margin: 6px 0 4px; color: var(--text-primary); }
+    .stat-change { font-size: 12px; color: var(--text-muted); }
+    .stat-card.green .stat-value { color: var(--green); }
+    .stat-card.red .stat-value { color: var(--red); }
+    .stat-card.blue .stat-value { color: var(--blue); }
+    .stat-card.accent .stat-value { color: var(--accent); }
+
+    /* ── Buttons ────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: var(--radius-sm);
+      font-size: 13px; font-weight: 500; border: none;
+      transition: all .15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #2ea8cc; }
+    .btn-secondary { background: var(--bg-hover); color: var(--text-primary); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--border); }
+    .btn-danger { background: rgba(248,81,73,.15); color: var(--red); border: 1px solid rgba(248,81,73,.3); }
+    .btn-danger:hover { background: rgba(248,81,73,.25); }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { color: var(--text-primary); background: var(--bg-hover); }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Tables ─────────────────────────────────────────────────── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; font-size: 11px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .05em;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 11px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg-hover); }
+    .clickable { cursor: pointer; }
+
+    /* ── Badges ─────────────────────────────────────────────────── */
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: 2px 8px; border-radius: 12px;
+      font-size: 11px; font-weight: 600;
+    }
+    .badge-pass { background: rgba(63,185,80,.15); color: var(--green); }
+    .badge-fail { background: rgba(248,81,73,.15); color: var(--red); }
+    .badge-pending { background: rgba(210,153,34,.15); color: var(--yellow); }
+    .badge-critical { background: rgba(248,81,73,.15); color: var(--red); }
+    .badge-warning { background: rgba(210,153,34,.15); color: var(--yellow); }
+    .badge-info { background: rgba(88,166,255,.15); color: var(--blue); }
+
+    /* ── Forms ──────────────────────────────────────────────────── */
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+    .form-input {
+      width: 100%; padding: 8px 12px;
+      background: var(--bg-primary); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-primary);
+      font-size: 13px; transition: border-color .15s;
+    }
+    .form-input:focus { outline: none; border-color: var(--accent); }
+    .form-select {
+      width: 100%; padding: 8px 12px;
+      background: var(--bg-primary); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-primary);
+      font-size: 13px;
+    }
+    .form-textarea { min-height: 80px; resize: vertical; }
+    .form-row { display: flex; gap: 12px; }
+    .form-row .form-group { flex: 1; }
+
+    /* ── Filters ────────────────────────────────────────────────── */
+    .filters {
+      display: flex; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 16px; align-items: flex-end;
+    }
+    .filters .form-group { margin-bottom: 0; }
+    .filters .form-input, .filters .form-select { width: auto; min-width: 140px; }
+
+    /* ── Loading & Empty ────────────────────────────────────────── */
+    .loading { text-align: center; padding: 48px; color: var(--text-muted); }
+    .loading .spinner {
+      width: 32px; height: 32px; border: 3px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin .8s linear infinite; margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .empty { text-align: center; padding: 48px; color: var(--text-muted); }
+    .empty-icon { font-size: 36px; margin-bottom: 12px; }
+    .error-msg { padding: 12px 16px; background: rgba(248,81,73,.1); border: 1px solid rgba(248,81,73,.3); border-radius: var(--radius-sm); color: var(--red); font-size: 13px; margin-bottom: 16px; }
+
+    /* ── Tabs ───────────────────────────────────────────────────── */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* ── Score Bar ──────────────────────────────────────────────── */
+    .score-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+    .score-fill { height: 100%; border-radius: 3px; transition: width .5s; }
+    .score-fill.good { background: var(--green); }
+    .score-fill.ok { background: var(--yellow); }
+    .score-fill.bad { background: var(--red); }
+
+    /* ── Inspection Detail ──────────────────────────────────────── */
+    .photos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .photo-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .photo-card.fail { border-color: rgba(248,81,73,.4); }
+    .photo-card.pass { border-color: rgba(63,185,80,.3); }
+    .photo-img { width: 100%; height: 200px; object-fit: cover; background: var(--bg-secondary); }
+    .photo-img-placeholder {
+      width: 100%; height: 200px; background: var(--bg-secondary);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 40px; color: var(--text-dim);
+    }
+    .photo-body { padding: 14px; }
+    .photo-task { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .issues-list { margin-top: 10px; }
+    .issue-item {
+      padding: 8px 10px; background: var(--bg-hover);
+      border-radius: var(--radius-sm); margin-bottom: 6px;
+      border-left: 3px solid var(--border);
+      font-size: 12px;
+    }
+    .issue-item.CRITICAL { border-left-color: var(--red); }
+    .issue-item.WARNING { border-left-color: var(--yellow); }
+    .issue-item.INFO { border-left-color: var(--blue); }
+    .issue-desc { font-weight: 600; color: var(--text-primary); margin-bottom: 2px; }
+    .issue-meta { color: var(--text-muted); font-size: 11px; }
+    .issue-fix { color: var(--accent); font-size: 11px; margin-top: 3px; }
+
+    /* ── Tree View ──────────────────────────────────────────────── */
+    .tree-node { padding: 8px 0; }
+    .tree-prop {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      margin-bottom: 8px; cursor: pointer;
+    }
+    .tree-prop:hover { border-color: var(--accent-dim); }
+    .tree-prop-name { font-weight: 600; font-size: 14px; }
+    .tree-units { padding-left: 20px; border-left: 2px solid var(--border); margin-left: 14px; }
+    .tree-unit {
+      padding: 8px 12px; background: var(--bg-hover);
+      border-radius: var(--radius-sm); margin-top: 8px;
+      cursor: pointer;
+    }
+    .tree-unit:hover { background: var(--bg-card); }
+    .tree-standards { padding-left: 16px; margin-top: 8px; }
+    .tree-standard {
+      padding: 8px 10px; background: var(--bg-secondary);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      margin-top: 6px; font-size: 12px;
+    }
+
+    /* ── Chart Bars ─────────────────────────────────────────────── */
+    .chart-bar-wrap { margin: 4px 0; }
+    .chart-bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 3px; }
+    .chart-bar-track { height: 20px; background: var(--bg-hover); border-radius: var(--radius-sm); overflow: hidden; }
+    .chart-bar-fill { height: 100%; border-radius: var(--radius-sm); transition: width .6s ease; display: flex; align-items: center; padding-left: 8px; font-size: 11px; font-weight: 600; color: #fff; }
+
+    /* ── Modal ──────────────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.7);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100; padding: 24px;
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal {
+      background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: var(--radius); max-width: 560px; width: 100%;
+      max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow);
+    }
+    .modal-header {
+      padding: 18px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-title { font-size: 15px; font-weight: 600; }
+    .modal-close { background: none; border: none; color: var(--text-muted); font-size: 20px; line-height: 1; padding: 4px; }
+    .modal-close:hover { color: var(--text-primary); }
+    .modal-body { padding: 20px; }
+    .modal-footer { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* ── Pagination ─────────────────────────────────────────────── */
+    .pagination { display: flex; align-items: center; gap: 8px; padding-top: 16px; justify-content: center; }
+    .pagination button { min-width: 32px; height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-muted); font-size: 13px; }
+    .pagination button:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+    .pagination button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .pagination-info { font-size: 12px; color: var(--text-muted); }
+
+    /* ── API Key Setup ──────────────────────────────────────────── */
+    .setup-screen {
+      position: fixed; inset: 0;
+      background: var(--bg-primary);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 200;
+    }
+    .setup-screen.hidden { display: none; }
+    .setup-card {
+      background: var(--bg-secondary); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 32px; max-width: 420px; width: 100%;
+      box-shadow: var(--shadow);
+    }
+    .setup-card h2 { font-size: 20px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+    .setup-card p { color: var(--text-muted); font-size: 13px; margin-bottom: 24px; }
+
+    /* ── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .sidebar { width: 60px; }
+      .sidebar-logo h1 span, .sidebar-logo p, .nav-item span { display: none; }
+      .nav-item { padding: 12px; justify-content: center; }
+      .content { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- API Key Setup Screen -->
+<div class="setup-screen" id="setupScreen">
+  <div class="setup-card">
+    <h2>🔍 AI Inspection Tool</h2>
+    <p>Enter your API key to access the dashboard. You can find this in your .env file as <code>API_KEY</code>.</p>
+    <div class="form-group">
+      <label class="form-label">API Key</label>
+      <input type="password" id="setupApiKey" class="form-input" placeholder="Enter API key..." />
+    </div>
+    <div id="setupError" class="error-msg" style="display:none;"></div>
+    <button class="btn btn-primary" onclick="App.saveApiKey()" style="width:100%">
+      Connect to Dashboard
+    </button>
+    <p style="margin-top:12px;font-size:11px;color:var(--text-dim);text-align:center;">
+      Default key for development: <code>changeme-api-key-in-production</code>
+    </p>
+  </div>
+</div>
+
+<!-- App Shell -->
+<div class="app" id="appShell" style="display:none;">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1>
+        <span class="logo-icon">🔍</span>
+        <span>AI Inspector</span>
+      </h1>
+      <p>Property Inspection Tool</p>
+    </div>
+    <nav class="nav">
+      <div class="nav-item active" data-tab="dashboard" onclick="App.switchTab('dashboard', this)">
+        <span class="icon">📊</span><span>Dashboard</span>
+      </div>
+      <div class="nav-item" data-tab="inspections" onclick="App.switchTab('inspections', this)">
+        <span class="icon">🏠</span><span>Inspections</span>
+      </div>
+      <div class="nav-item" data-tab="standards" onclick="App.switchTab('standards', this)">
+        <span class="icon">📋</span><span>Standards</span>
+      </div>
+      <div class="nav-item" data-tab="cleaners" onclick="App.switchTab('cleaners', this)">
+        <span class="icon">👷</span><span>Cleaners</span>
+      </div>
+      <div class="nav-item" data-tab="settings" onclick="App.switchTab('settings', this)">
+        <span class="icon">⚙️</span><span>Settings</span>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div>AI Inspection Tool</div>
+      <div class="api-key-badge">
+        <span class="dot"></span>
+        <span id="apiKeyStatus">Connected</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbarTitle">Dashboard</div>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm" onclick="App.refresh()">↻ Refresh</button>
+        <button class="btn btn-secondary btn-sm" onclick="App.logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- DASHBOARD TAB -->
+      <div class="tab-content active" id="tab-dashboard">
+        <div id="dashboardStats" class="stats-grid">
+          <div class="loading"><div class="spinner"></div>Loading stats...</div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Recent Inspections</div>
+              <div class="card-subtitle">Last 24 hours</div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="App.switchTab('inspections')">View All</button>
+          </div>
+          <div class="table-wrap">
+            <div id="recentInspections"><div class="loading"><div class="spinner"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INSPECTIONS TAB -->
+      <div class="tab-content" id="tab-inspections">
+        <div class="filters">
+          <div class="form-group">
+            <label class="form-label">Pass/Fail</label>
+            <select class="form-select" id="filterPassFail" onchange="App.loadInspections()">
+              <option value="">All</option>
+              <option value="PASS">Pass</option>
+              <option value="FAIL">Fail</option>
+              <option value="PENDING">Pending</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cleaner</label>
+            <input type="text" class="form-input" id="filterCleaner" placeholder="Search cleaner..." oninput="App.debounceLoad()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date From</label>
+            <input type="date" class="form-input" id="filterDateFrom" onchange="App.loadInspections()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date To</label>
+            <input type="date" class="form-input" id="filterDateTo" onchange="App.loadInspections()" />
+          </div>
+          <div class="form-group" style="align-self:flex-end;">
+            <button class="btn btn-ghost btn-sm" onclick="App.clearInspectionFilters()">Clear</button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="inspectionsTable"><div class="loading"><div class="spinner"></div></div></div>
+          <div id="inspectionsPagination" class="pagination"></div>
+        </div>
+
+        <!-- Inspection Detail Panel -->
+        <div id="inspectionDetail" style="display:none; margin-top:20px;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title" id="detailTitle">Inspection Detail</div>
+                <div class="card-subtitle" id="detailSubtitle"></div>
+              </div>
+              <button class="btn btn-ghost btn-sm" onclick="App.hideDetail()">✕ Close</button>
+            </div>
+            <div id="detailContent"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STANDARDS TAB -->
+      <div class="tab-content" id="tab-standards">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+          <div>
+            <h2 style="font-size:16px;font-weight:700;">Properties & Standards</h2>
+            <p style="font-size:12px;color:var(--text-muted);">Manage inspection standards per unit</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="App.showAddPropertyModal()">+ Property</button>
+            <button class="btn btn-primary btn-sm" onclick="App.showAddStandardModal()">+ Standard</button>
+          </div>
+        </div>
+        <div id="standardsTree"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- CLEANERS TAB -->
+      <div class="tab-content" id="tab-cleaners">
+        <div class="filters">
+          <div class="form-group">
+            <label class="form-label">Date From</label>
+            <input type="date" class="form-input" id="cleanerDateFrom" onchange="App.loadCleanerStats()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date To</label>
+            <input type="date" class="form-input" id="cleanerDateTo" onchange="App.loadCleanerStats()" />
+          </div>
+        </div>
+        <div id="cleanerStatsContent"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+
+      <!-- SETTINGS TAB -->
+      <div class="tab-content" id="tab-settings">
+        <div style="max-width:600px;">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header"><div class="card-title">API Connection</div></div>
+            <div class="form-group">
+              <label class="form-label">API Key</label>
+              <div style="display:flex;gap:8px;">
+                <input type="password" id="settingsApiKey" class="form-input" placeholder="Current API key" />
+                <button class="btn btn-secondary" onclick="App.updateApiKey()">Update</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Server URL</label>
+              <input type="text" id="settingsServerUrl" class="form-input" placeholder="http://localhost:3000" />
+            </div>
+            <button class="btn btn-primary" onclick="App.saveSettings()">Save Settings</button>
+          </div>
+
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header"><div class="card-title">Queue Status</div></div>
+            <div id="queueStats"><div class="loading"><div class="spinner"></div></div></div>
+            <button class="btn btn-secondary btn-sm" onclick="App.loadQueueStats()" style="margin-top:12px;">Refresh Queue Stats</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">System Info</div></div>
+            <div id="systemInfo"><div class="loading"><div class="spinner"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </main>
+</div>
+
+<!-- ── Modals ── -->
+
+<!-- Add/Edit Standard Modal -->
+<div class="modal-overlay hidden" id="standardModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="standardModalTitle">Add Standard</div>
+      <button class="modal-close" onclick="App.closeModal('standardModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="standardId" />
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Property</label>
+          <select class="form-select" id="standardProperty" onchange="App.loadUnitsForSelect()">
+            <option value="">Select property...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Unit</label>
+          <select class="form-select" id="standardUnit">
+            <option value="">Select unit...</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Task Name</label>
+        <input type="text" class="form-input" id="standardTaskName" placeholder="e.g. Master Bedroom, Kitchen, Bathroom 1" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Required Description (Gold Standard)</label>
+        <textarea class="form-input form-textarea" id="standardDesc" placeholder="Describe exactly what the photo must show to pass..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Severity</label>
+          <select class="form-select" id="standardSeverity">
+            <option value="WARNING">Warning</option>
+            <option value="CRITICAL">Critical</option>
+            <option value="INFO">Info</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Required Towel Count</label>
+          <input type="number" class="form-input" id="standardTowels" value="0" min="0" max="20" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="App.closeModal('standardModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="App.saveStandard()">Save Standard</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Property Modal -->
+<div class="modal-overlay hidden" id="propertyModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="propertyModalTitle">Add Property</div>
+      <button class="modal-close" onclick="App.closeModal('propertyModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="propertyId" />
+      <div class="form-group">
+        <label class="form-label">Property Name</label>
+        <input type="text" class="form-input" id="propertyName" placeholder="e.g. Ocean View Villas" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <input type="text" class="form-input" id="propertyAddress" placeholder="123 Main St, City, ST 00000" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Slack Channel</label>
+        <input type="text" class="form-input" id="propertySlack" placeholder="#inspection-alerts" value="#inspection-alerts" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Global Rules (JSON)</label>
+        <textarea class="form-input form-textarea" id="propertyRules" placeholder='{"noPersonalBelongings": true, "allLightsOff": true}'></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="App.closeModal('propertyModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="App.saveProperty()">Save Property</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Unit Modal -->
+<div class="modal-overlay hidden" id="unitModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add Unit</div>
+      <button class="modal-close" onclick="App.closeModal('unitModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="unitPropertyId" />
+      <div class="form-group">
+        <label class="form-label">Unit Name</label>
+        <input type="text" class="form-input" id="unitName" placeholder="e.g. Unit 101, Suite A" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Breezeway Unit ID</label>
+        <input type="text" class="form-input" id="unitBreezeId" placeholder="Optional Breezeway unit ID" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="App.closeModal('unitModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="App.saveUnit()">Save Unit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Notification Toast -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;z-index:999;display:none;">
+  <div id="toastInner" style="padding:12px 18px;border-radius:var(--radius);background:var(--bg-card);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13px;max-width:340px;"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
